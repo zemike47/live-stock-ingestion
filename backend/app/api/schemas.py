@@ -1,3 +1,4 @@
+
 from datetime import datetime
 from decimal import Decimal
 
@@ -18,3 +19,15 @@ class StockPriceResponse(BaseModel):
     source: str | None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class StockQuoteResponse(BaseModel):
+    symbol: str
+    price: Decimal
+    change: Decimal
+    percentage_change: Decimal
+    high: Decimal
+    low: Decimal
+    open: Decimal
+    previous_close: Decimal
+    timestamp: int

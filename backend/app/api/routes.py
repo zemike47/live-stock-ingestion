@@ -1,3 +1,4 @@
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -5,7 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.database.dependencies import get_db
 from app.database.repositories import StockPriceRepository
-from app.api.schemas import StockPriceCreate, StockPriceResponse
+from app.database.redis_repository import LatestStockPriceRepository
+from app.api.schemas import (
+    StockPriceCreate,
+    StockPriceResponse,
+    StockQuoteResponse,
+)
 
 router = APIRouter(prefix="/stocks", tags=["Stocks"])
 
@@ -25,12 +31,12 @@ def create_stock_price(
     )
 
 
-@router.get("/{symbol}/latest", response_model=StockPriceResponse)
-def get_latest_stock_price(
-    symbol: str,
-    db: DatabaseSession,
-):
-    stock_price = StockPriceRepository.get_latest(db, symbol)
+@router.get(
+    "/{symbol}/latest",
+    response_model=StockQuoteResponse,
+)
+async def get_latest_stock_price(symbol: str):
+    stock_price = await LatestStockPriceRepository.get_latest(symbol)
 
     if stock_price is None:
         raise HTTPException(
@@ -41,7 +47,10 @@ def get_latest_stock_price(
     return stock_price
 
 
-@router.get("/{symbol}/history", response_model=list[StockPriceResponse])
+@router.get(
+    "/{symbol}/history",
+    response_model=list[StockPriceResponse],
+)
 def get_stock_price_history(
     symbol: str,
     db: DatabaseSession,
