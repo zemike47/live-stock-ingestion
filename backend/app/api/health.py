@@ -1,5 +1,7 @@
+
 from fastapi import APIRouter
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.database.connection import engine
 
@@ -17,7 +19,7 @@ def health_check():
             "database": "connected",
         }
 
-    except Exception:
+    except SQLAlchemyError:
         return {
             "status": "unhealthy",
             "database": "disconnected",

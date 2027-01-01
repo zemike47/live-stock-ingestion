@@ -1,6 +1,6 @@
 from app.database.connection import SessionLocal
-from app.database.repositories import StockPriceRepository
 from app.database.redis_repository import LatestStockPriceRepository
+from app.database.repositories import StockPriceRepository
 
 
 class StockPriceProcessor:

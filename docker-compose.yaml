@@ -21,51 +21,24 @@ services:
       timeout: 5s
       retries: 5
 
-  backend:
-    build:
-      context: ./backend
-    container_name: stock-backend
+  redis:
+    image: redis:7-alpine
+    container_name: stock-redis
     restart: unless-stopped
 
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      FINNHUB_API_KEY: ${FINNHUB_API_KEY}
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-
     ports:
-      - "8000:8000"
+      - "6379:6379"
 
     volumes:
-      - ./backend/app:/app/app
-      - ./backend/migrations:/app/migrations
-      - ./backend/alembic.ini:/app/alembic.ini
+      - redis_data:/data
 
-    depends_on:
-      postgres:
-        condition: service_healthy
+    command: redis-server --appendonly yes
 
-    command: >
-      uv run uvicorn app.main:app
-      --host 0.0.0.0
-      --port 8000
-      --reload
-
-  frontend:
-    build:
-      context: ./frontend
-    container_name: stock-frontend
-
-    ports:
-      - "5173:5173"
-
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-
-    depends_on:
-      - backend
-
-    command: npm run dev -- --host 0.0.0.0
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   kafka:
     image: apache/kafka:4.1.1
@@ -94,6 +67,39 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
 
+  backend:
+    build:
+      context: ./backend
+    container_name: stock-backend
+    restart: unless-stopped
+
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      REDIS_URL: redis://redis:6379/0
+
+    ports:
+      - "8000:8000"
+
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/migrations:/app/migrations
+      - ./backend/alembic.ini:/app/alembic.ini
+      - ./backend/tests:/app/tests
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    command: >
+      uv run uvicorn app.main:app
+      --host 0.0.0.0
+      --port 8000
+      --reload
+
   ingestion:
     build:
       context: ./backend
@@ -101,7 +107,6 @@ services:
     restart: unless-stopped
 
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       FINNHUB_API_KEY: ${FINNHUB_API_KEY}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
 
@@ -109,11 +114,7 @@ services:
       - ./backend/app:/app/app
 
     depends_on:
-      postgres:
-        condition: service_healthy
       kafka:
-        condition: service_started
-      redis:
         condition: service_started
 
     command: uv run python -m app.ingestion.run_scheduler
@@ -137,21 +138,27 @@ services:
         condition: service_healthy
       kafka:
         condition: service_started
+      redis:
+        condition: service_healthy
 
     command: uv run python -m app.processing.run_consumer
 
-  redis:
-    image: redis:7-alpine
-    container_name: stock-redis
-    restart: unless-stopped
+  frontend:
+    build:
+      context: ./frontend
+    container_name: stock-frontend
 
     ports:
-      - "6379:6379"
+      - "5173:5173"
 
     volumes:
-      - redis_data:/data
+      - ./frontend:/app
+      - /app/node_modules
 
-    command: redis-server --appendonly yes
+    depends_on:
+      - backend
+
+    command: npm run dev -- --host 0.0.0.0
 
 volumes:
   postgres_data:

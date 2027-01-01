@@ -4,14 +4,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.database.dependencies import get_db
-from app.database.repositories import StockPriceRepository
-from app.database.redis_repository import LatestStockPriceRepository
 from app.api.schemas import (
     StockPriceCreate,
     StockPriceResponse,
     StockQuoteResponse,
 )
+from app.database.dependencies import get_db
+from app.database.redis_repository import LatestStockPriceRepository
+from app.database.repositories import StockPriceRepository
 
 router = APIRouter(prefix="/stocks", tags=["Stocks"])
 

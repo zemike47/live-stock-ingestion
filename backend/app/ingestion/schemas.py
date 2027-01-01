@@ -4,7 +4,6 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-
 PositivePrice = Annotated[Decimal, Field(gt=0)]
 
 
